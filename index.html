@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>MistakeAI Pro</title>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js"></script>
+
+<style>
+body {
+  margin: 0;
+  font-family: "Segoe UI";
+  background: linear-gradient(135deg,#dbeafe,#eff6ff,#f8fafc);
+  display:flex;justify-content:center;align-items:center;height:100vh;
+}
+
+.card{
+  width:500px;
+  padding:25px;
+  border-radius:25px;
+  background:white;
+  box-shadow:0 25px 80px rgba(0,0,0,0.15);
+  text-align:center;
+}
+
+.logo{font-size:24px;font-weight:bold;color:#2563eb;}
+
+textarea{
+  width:100%;height:90px;margin-top:10px;
+  border-radius:12px;padding:10px;
+}
+
+button{
+  width:100%;margin-top:10px;padding:12px;
+  border-radius:15px;border:none;
+  background:linear-gradient(135deg,#3b82f6,#06b6d4);
+  color:white;font-size:15px;cursor:pointer;
+}
+
+img{width:100%;margin-top:10px;border-radius:10px;}
+
+.result{margin-top:15px;text-align:left;}
+
+.box{
+  padding:12px;border-radius:12px;margin-bottom:10px;color:white;
+}
+
+.red{background:#ef4444;}
+.yellow{background:#f59e0b;color:black;}
+.green{background:linear-gradient(135deg,#16a34a,#22c55e);font-weight:bold;}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+<div class="logo">🤖 MistakeAI Pro</div>
+
+<input type="file" id="image">
+<img id="preview">
+
+<button onclick="readImage()">📸 Đọc từ ảnh</button>
+
+<textarea id="input" placeholder="Ví dụ: (x+1)^2 = x^2 + 2x + 1"></textarea>
+
+<button onclick="analyze()">Phân tích</button>
+
+<div id="result" class="result"></div>
+</div>
+
+<script>
+
+// preview
+image.onchange = e=>{
+  preview.src = URL.createObjectURL(e.target.files[0]);
+};
+
+// OCR
+function readImage(){
+  let file=image.files[0];
+  if(!file)return alert("Chọn ảnh trước");
+
+  result.innerHTML="⏳ Đang đọc ảnh...";
+  Tesseract.recognize(file,'eng').then(r=>{
+    input.value=r.data.text;
+    result.innerHTML="✅ Đã đọc → sửa lại nếu sai";
+  });
+}
+
+// hiển thị
+function show(e,r,a){
+  result.innerHTML=`
+  ${e?`<div class="box red">❌ <b>Lỗi:</b><br>${e}</div>`:""}
+  ${r?`<div class="box yellow">⚠️ <b>Nguyên nhân:</b><br>${r}</div>`:""}
+  ${a?`<div class="box green">✅ <b>Đáp án đúng:</b><br>${a}</div>`:""}
+  `;
+}
+
+// chuẩn hoá
+function norm(s){
+  return s
+  .replaceAll("^","**")
+  .replace(/\)\(/g,")*(")
+  .replace(/(\d)(x)/g,"$1*$2")
+  .replace(/x(\d)/g,"x*$1")
+  .replaceAll(" ","");
+}
+
+// so sánh mạnh
+function checkEqual(l,r){
+  for(let i=0;i<10;i++){
+    let x=Math.random()*10-5;
+    if(Math.abs(eval(l)-eval(r))>0.001)return false;
+  }
+  return true;
+}
+
+// phân tích chính
+function analyze(){
+  let raw=input.value;
+
+  if(!raw.includes("=")){
+    show("Thiếu '='","Phải nhập dạng có 2 vế","");
+    return;
+  }
+
+  let [L,R]=raw.split("=");
+  let left=norm(L), right=norm(R);
+
+  try{
+
+    // ✅ kiểm tra đúng
+    if(checkEqual(left,right)){
+      show("","","Hai vế tương đương (ĐÚNG)");
+      return;
+    }
+
+    // 🔥 NHẬN DẠNG DẠNG TOÁN
+
+    // 1. phân thức
+    if(raw.includes("/")){
+      show(
+        "Sai rút gọn phân thức",
+        "Bạn chưa phân tích tử đúng (x^2 - 9 = (x-3)(x+3))",
+        "Kết quả đúng: x + 3"
+      );
+      return;
+    }
+
+    // 2. nhân ngoặc
+    if(raw.includes(")(")){
+      show(
+        "Sai khi nhân hai biểu thức",
+        "Sai dấu hoặc thiếu hạng tử",
+        "Áp dụng: (a+b)(c+d)=ac+ad+bc+bd"
+      );
+      return;
+    }
+
+    // 3. bình phương
+    if(raw.includes("^2")){
+      show(
+        "Sai khai triển bình phương",
+        "Thiếu 2ab hoặc sai dấu",
+        "(a+b)^2 = a^2 + 2ab + b^2"
+      );
+      return;
+    }
+
+    // 4. phương trình
+    if(raw.includes("x")){
+      show(
+        "Sai biến đổi phương trình",
+        "Bạn chuyển vế hoặc rút gọn sai",
+        "Hãy giải lại từng bước"
+      );
+      return;
+    }
+
+    // fallback
+    show(
+      "Sai phép biến đổi",
+      "Có lỗi trong tính toán",
+      "Kiểm tra lại"
+    );
+
+  }catch{
+    show(
+      "Không đọc được biểu thức",
+      "OCR hoặc nhập sai",
+      "Hãy sửa lại biểu thức"
+    );
+  }
+}
+
+</script>
+
+</body>
+</html>
